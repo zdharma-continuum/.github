@@ -32,12 +32,15 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   # Deleting a branch on the remote: no commits to check.
   is_zero "$local_sha" && continue
 
-  if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
-    # The remote already has this branch: check the commits added to it.
+  if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null &&
+    git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+    # A fast-forward of a branch the remote already has: check the commits
+    # added to it.
     from=$remote_sha
   else
-    # A new branch, or the remote has commits this clone lacks: check the
-    # commits that are on no branch of the remote yet.
+    # A new branch, a forced push that rewrites the branch, or the remote has
+    # commits this clone lacks: check the commits that are on no branch of
+    # the remote yet.
     first=$(git rev-list --reverse "$local_sha" --not --remotes="$remote" | head -n 1)
     [ -n "$first" ] || continue
     from=$(git rev-parse -q --verify "$first^") || {
